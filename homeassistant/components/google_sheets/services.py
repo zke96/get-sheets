@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import logging
 from typing import TYPE_CHECKING
 
 from google.auth.exceptions import RefreshError
@@ -27,6 +28,9 @@ from homeassistant.util.json import JsonObjectType
 
 from .const import DOMAIN
 
+_LOGGER = logging.getLogger(__name__)
+
+
 if TYPE_CHECKING:
     from . import GoogleSheetsConfigEntry
 
@@ -35,9 +39,12 @@ DATA = "data"
 DATA_CONFIG_ENTRY = "config_entry"
 ROWS = "rows"
 WORKSHEET = "worksheet"
+SHEET_ID = "sheet_id"
+CELL = "cell"
 
 SERVICE_APPEND_SHEET = "append_sheet"
 SERVICE_GET_SHEET = "get_sheet"
+SERVICE_GET_CELL_VALUE = "get_cell_value"
 
 SHEET_SERVICE_SCHEMA = vol.All(
     {
@@ -53,6 +60,15 @@ get_SHEET_SERVICE_SCHEMA = vol.All(
         vol.Required(DATA_CONFIG_ENTRY): ConfigEntrySelector({"integration": DOMAIN}),
         vol.Optional(WORKSHEET): cv.string,
         vol.Required(ROWS): cv.positive_int,
+    },
+)
+
+get_CELL_VALUE_SERVICE_SCHEMA = vol.All(
+    {
+        vol.Required(DATA_CONFIG_ENTRY): ConfigEntrySelector({"integration": DOMAIN}),
+        vol.Required(SHEET_ID): cv.string,
+        vol.Optional(WORKSHEET): cv.string,
+        vol.Optional(CELL): cv.string,
     },
 )
 
@@ -103,6 +119,24 @@ def _get_from_sheet(
     return {"range": all_values[-call.data[ROWS] :]}
 
 
+def _get_cell_value(
+    call: ServiceCall, entry: GoogleSheetsConfigEntry
+) -> JsonObjectType:
+    """Run get in the executor."""
+    client = Client(Credentials(entry.data[CONF_TOKEN][CONF_ACCESS_TOKEN]))  # type: ignore[no-untyped-call]
+    try:
+        sheet = client.open_by_key(call.data.get(SHEET_ID))
+    except RefreshError:
+        entry.async_start_reauth(call.hass)
+        raise
+    except APIError as ex:
+        raise HomeAssistantError(f"Failed to retrieve data: {ex}") from ex
+
+    worksheet = sheet.worksheet(call.data.get(WORKSHEET, sheet.sheet1.title))
+    cell_value = worksheet.get_values(call.data.get(CELL, "A1"))[0][0]
+    return {"value": cell_value}
+
+
 async def _async_append_to_sheet(call: ServiceCall) -> None:
     """Append new line of data to a Google Sheets document."""
     entry: GoogleSheetsConfigEntry = service.async_get_config_entry(
@@ -121,6 +155,15 @@ async def _async_get_from_sheet(call: ServiceCall) -> ServiceResponse:
     return await call.hass.async_add_executor_job(_get_from_sheet, call, entry)
 
 
+async def _async_get_cell_value(call: ServiceCall) -> ServiceResponse:
+    """Get a cell value from a Google Sheets document."""
+    entry: GoogleSheetsConfigEntry = service.async_get_config_entry(
+        call.hass, DOMAIN, call.data[DATA_CONFIG_ENTRY]
+    )
+    await entry.runtime_data.async_ensure_token_valid()
+    return await call.hass.async_add_executor_job(_get_cell_value, call, entry)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Add the services for Google Sheets."""
@@ -137,5 +180,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         SERVICE_GET_SHEET,
         _async_get_from_sheet,
         schema=get_SHEET_SERVICE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_GET_CELL_VALUE,
+        _async_get_cell_value,
+        schema=get_CELL_VALUE_SERVICE_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )
