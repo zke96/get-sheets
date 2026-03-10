@@ -3,6 +3,9 @@
     "append_sheet": {
       "service": "mdi:google-spreadsheet"
     },
+    "get_cell_value": {
+      "service": "mdi:google-spreadsheet"
+    },
     "get_sheet": {
       "service": "mdi:google-spreadsheet"
     }

@@ -32,6 +32,26 @@ get_sheet:
         text:
     rows:
       required: true
-      example: 2
+      example: 5
       selector:
         number:
+get_cell_value:
+  fields:
+    config_entry:
+      required: true
+      selector:
+        config_entry:
+          integration: google_sheets
+    sheet_id:
+      required: true
+      example: "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms"
+      selector:
+        text:
+    worksheet:
+      example: "Sheet1"
+      selector:
+        text:
+    cell:
+      example: "A1"
+      selector:
+        text:

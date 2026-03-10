@@ -65,6 +65,28 @@
       },
       "name": "Append to sheet"
     },
+    "get_cell_value": {
+      "description": "Gets a cell value from a worksheet in Google Sheets.",
+      "fields": {
+        "cell": {
+          "description": "The cell to get data from.",
+          "name": "Cell"
+        },
+        "config_entry": {
+          "description": "The sheet to get data from.",
+          "name": "[%key:component::google_sheets::services::append_sheet::fields::config_entry::name%]"
+        },
+        "sheet_id": {
+          "description": "The sheet id to get data from. This is the gid parameter in the sheet URL.",
+          "name": "Sheet ID"
+        },
+        "worksheet": {
+          "description": "[%key:component::google_sheets::services::append_sheet::fields::worksheet::description%]",
+          "name": "[%key:component::google_sheets::services::append_sheet::fields::worksheet::name%]"
+        }
+      },
+      "name": "Get data from sheet"
+    },
     "get_sheet": {
       "description": "Gets data from a worksheet in Google Sheets.",
       "fields": {
